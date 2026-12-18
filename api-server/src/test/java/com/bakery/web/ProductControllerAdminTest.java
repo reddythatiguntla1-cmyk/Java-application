@@ -1,5 +1,6 @@
 package com.bakery.web;
 
+import com.bakery.domain.Product;
 import com.bakery.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,7 +9,15 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ProductController.class)
@@ -39,6 +48,22 @@ class ProductControllerAdminTest {
                                 {"name":"Bun","category":"Breads","price":30,"imageUrl":"javascript:alert(1)"}
                                 """))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateSavesHiddenStatus() throws Exception {
+        Product existing = new Product("Bun", null, "Breads", new BigDecimal("30"), null);
+        when(products.findById(1L)).thenReturn(Optional.of(existing));
+        when(products.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        mvc.perform(put("/api/products/1").header("X-Admin-Token", "secret")
+                        .contentType("application/json")
+                        .content("""
+                                {"name":"Bun","category":"Breads","price":30,"available":false}
+                                """))
+                .andExpect(status().isOk());
+
+        verify(products).save(argThat(p -> !p.isAvailable()));
     }
 
     @Test

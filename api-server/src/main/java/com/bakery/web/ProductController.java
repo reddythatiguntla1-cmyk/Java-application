@@ -77,7 +77,7 @@ public class ProductController {
         Product product = find(id);
         product.update(request.name(), request.description(), request.category(), request.price(),
                 request.emoji(), request.imageUrl(), request.isAvailable());
-        return product;
+        return products.save(product);
     }
 
     @DeleteMapping("/{id}")
