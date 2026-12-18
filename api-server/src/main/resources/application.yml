@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: bamboo-bakery-api
+  main:
+    # Defer bean creation until first use so the HTTP port answers sooner on small hosts.
+    lazy-initialization: true
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/bakery}
     username: ${DB_USERNAME:bakery}
