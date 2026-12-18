@@ -1,0 +1,20 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: bamboo-bakery-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/bakery}
+    username: ${DB_USERNAME:bakery}
+    password: ${DB_PASSWORD:bakery}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
