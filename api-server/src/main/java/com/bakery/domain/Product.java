@@ -45,6 +45,16 @@ public class Product {
         this.emoji = emoji;
     }
 
+    public void update(String name, String description, String category, BigDecimal price,
+                       String emoji, boolean available) {
+        this.name = name;
+        this.description = description;
+        this.category = category;
+        this.price = price;
+        this.emoji = emoji;
+        this.available = available;
+    }
+
     public Long getId() {
         return id;
     }

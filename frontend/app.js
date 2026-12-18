@@ -29,7 +29,21 @@ const el = {
     formMessage: document.getElementById('formMessage'),
     overlay: document.getElementById('overlay'),
     toast: document.getElementById('toast'),
+    hero: document.getElementById('hero'),
+    shop: document.getElementById('shop'),
+    admin: document.getElementById('admin'),
+    adminToken: document.getElementById('adminToken'),
+    adminUnlock: document.getElementById('adminUnlock'),
+    adminMessage: document.getElementById('adminMessage'),
+    adminList: document.getElementById('adminList'),
+    categoryOptions: document.getElementById('categoryOptions'),
+    productForm: document.getElementById('productForm'),
+    saveProduct: document.getElementById('saveProduct'),
+    resetProduct: document.getElementById('resetProduct'),
 };
+
+const ADMIN_KEY = 'bamboo-admin-token';
+const adminState = { products: [] };
 
 /** The cart maps product id -> quantity and is kept in localStorage between visits. */
 function loadCart() {
@@ -220,6 +234,146 @@ async function placeOrder(event) {
     }
 }
 
+/* ---------- Admin: product management at #admin ---------- */
+
+function adminToken() {
+    return sessionStorage.getItem(ADMIN_KEY) || '';
+}
+
+function adminField(name) {
+    return el.productForm.elements.namedItem(name);
+}
+
+function setAdminMessage(message) {
+    el.adminMessage.textContent = message;
+}
+
+function route() {
+    const onAdmin = location.hash === '#admin';
+    el.admin.hidden = !onAdmin;
+    el.hero.hidden = onAdmin;
+    el.shop.hidden = onAdmin;
+    if (onAdmin && adminToken()) {
+        loadAdmin();
+    }
+}
+
+function unlockAdmin() {
+    const token = el.adminToken.value.trim();
+    if (!token) {
+        setAdminMessage('Enter the admin token.');
+        return;
+    }
+    sessionStorage.setItem(ADMIN_KEY, token);
+    el.adminToken.value = '';
+    loadAdmin();
+}
+
+async function loadAdmin() {
+    try {
+        adminState.products = await api('/products/admin', { headers: { 'X-Admin-Token': adminToken() } });
+        renderAdminList();
+        renderCategoryOptions();
+        setAdminMessage('');
+    } catch (error) {
+        el.adminList.innerHTML = '';
+        setAdminMessage(error.message);
+    }
+}
+
+function renderCategoryOptions() {
+    const categories = [...new Set(adminState.products.map((p) => p.category))];
+    el.categoryOptions.innerHTML = categories.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('');
+}
+
+function renderAdminList() {
+    if (adminState.products.length === 0) {
+        el.adminList.innerHTML = '<p class="empty">No products yet. Add your first one above.</p>';
+        return;
+    }
+
+    el.adminList.innerHTML = adminState.products.map((p) => `
+        <div class="admin-row${p.available ? '' : ' unavailable'}">
+            <span class="admin-emoji" aria-hidden="true">${escapeHtml(p.emoji || '🥖')}</span>
+            <div class="admin-info">
+                <strong>${escapeHtml(p.name)}</strong>
+                <span>${escapeHtml(p.category)} · ${currency.format(p.price)}${p.available ? '' : ' · hidden from store'}</span>
+            </div>
+            <button type="button" data-edit="${p.id}">Edit</button>
+            <button type="button" class="danger" data-delete="${p.id}">Delete</button>
+        </div>`).join('');
+}
+
+function fillForm(product) {
+    adminField('id').value = product.id;
+    adminField('name').value = product.name;
+    adminField('category').value = product.category;
+    adminField('price').value = product.price;
+    adminField('emoji').value = product.emoji || '';
+    adminField('description').value = product.description || '';
+    adminField('available').checked = product.available;
+    el.saveProduct.textContent = 'Save changes';
+    adminField('name').focus();
+}
+
+function resetForm() {
+    el.productForm.reset();
+    adminField('id').value = '';
+    el.saveProduct.textContent = 'Add product';
+}
+
+async function saveProduct(event) {
+    event.preventDefault();
+
+    const id = adminField('id').value;
+    const body = {
+        name: adminField('name').value.trim(),
+        category: adminField('category').value.trim(),
+        price: Number(adminField('price').value),
+        emoji: adminField('emoji').value.trim() || null,
+        description: adminField('description').value.trim() || null,
+        available: adminField('available').checked,
+    };
+
+    if (!body.name || !body.category || !(body.price > 0)) {
+        setAdminMessage('Please enter a name, a category and a price above zero.');
+        return;
+    }
+
+    try {
+        await api(id ? `/products/${id}` : '/products', {
+            method: id ? 'PUT' : 'POST',
+            headers: { 'X-Admin-Token': adminToken() },
+            body: JSON.stringify(body),
+        });
+        resetForm();
+        showToast(id ? 'Product updated' : 'Product added');
+        await loadAdmin();
+        await loadProducts();
+    } catch (error) {
+        setAdminMessage(error.message);
+    }
+}
+
+async function deleteProduct(id) {
+    const product = adminState.products.find((p) => String(p.id) === id);
+    if (!confirm(`Delete "${product?.name ?? 'this product'}"? This cannot be undone.`)) {
+        return;
+    }
+
+    try {
+        await api(`/products/${id}`, { method: 'DELETE', headers: { 'X-Admin-Token': adminToken() } });
+        if (adminField('id').value === id) {
+            resetForm();
+        }
+        showToast('Product deleted');
+        await loadAdmin();
+        await loadProducts();
+    } catch (error) {
+        setAdminMessage(error.message);
+    }
+}
+
 async function loadProducts() {
     showStatus('Loading our bakery menu…');
     try {
@@ -259,8 +413,25 @@ function bindEvents() {
     el.cartClose.addEventListener('click', closeCart);
     el.overlay.addEventListener('click', closeCart);
     el.checkoutForm.addEventListener('submit', placeOrder);
+
+    el.adminUnlock.addEventListener('click', unlockAdmin);
+    el.productForm.addEventListener('submit', saveProduct);
+    el.resetProduct.addEventListener('click', resetForm);
+    el.adminList.addEventListener('click', (event) => {
+        const edit = event.target.closest('[data-edit]');
+        if (edit) {
+            fillForm(adminState.products.find((p) => String(p.id) === edit.dataset.edit));
+            return;
+        }
+        const remove = event.target.closest('[data-delete]');
+        if (remove) {
+            deleteProduct(remove.dataset.delete);
+        }
+    });
+    window.addEventListener('hashchange', route);
 }
 
 bindEvents();
 renderCart();
 loadProducts();
+route();

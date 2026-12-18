@@ -16,6 +16,10 @@ spring:
       ddl-auto: update
     open-in-view: false
 
+bakery:
+  # Required for creating, editing and deleting products from the admin page.
+  admin-token: ${ADMIN_TOKEN:}
+
 management:
   endpoints:
     web:

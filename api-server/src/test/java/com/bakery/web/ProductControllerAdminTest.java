@@ -1,0 +1,40 @@
+package com.bakery.web;
+
+import com.bakery.repository.ProductRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(ProductController.class)
+@TestPropertySource(properties = "bakery.admin-token=secret")
+class ProductControllerAdminTest {
+
+    private static final String VALID_BODY = """
+            {"name":"Croissant","category":"Pastries","price":60,"available":true}
+            """;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockBean
+    private ProductRepository products;
+
+    @Test
+    void createRejectsMissingAdminToken() throws Exception {
+        mvc.perform(post("/api/products").contentType("application/json").content(VALID_BODY))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void createRejectsWrongAdminToken() throws Exception {
+        mvc.perform(post("/api/products").header("X-Admin-Token", "wrong")
+                        .contentType("application/json").content(VALID_BODY))
+                .andExpect(status().isUnauthorized());
+    }
+}

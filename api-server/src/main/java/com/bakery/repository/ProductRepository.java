@@ -10,4 +10,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findByAvailableTrueOrderByCategoryAscNameAsc();
 
     List<Product> findByAvailableTrueAndCategoryIgnoreCaseOrderByNameAsc(String category);
+
+    List<Product> findAllByOrderByCategoryAscNameAsc();
 }

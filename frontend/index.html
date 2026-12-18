@@ -9,21 +9,53 @@
 <body>
     <header class="topbar">
         <div class="brand"><span class="logo">🥐</span> Bamboo Bakery</div>
+        <div class="topbar-actions">
+            <a href="#admin" class="admin-link">Manage products</a>
         <button id="cartToggle" class="cart-button" type="button">
             🛒 Cart <span id="cartCount" class="badge">0</span>
         </button>
+        </div>
     </header>
 
-    <section class="hero">
+    <section id="hero" class="hero">
         <h1>Fresh from our oven, every morning</h1>
         <p>Breads, cakes, pastries and cookies, baked with love.</p>
     </section>
 
-    <main class="container">
+    <main id="shop" class="container">
         <nav id="filters" class="filters" aria-label="Categories"></nav>
         <div id="status" class="status" hidden></div>
         <div id="products" class="grid"></div>
     </main>
+
+    <section id="admin" class="admin container" aria-labelledby="adminTitle" hidden>
+        <div class="admin-header">
+            <h2 id="adminTitle">Manage products</h2>
+            <a href="#" class="admin-link">Back to store</a>
+        </div>
+        <div class="admin-auth">
+            <input id="adminToken" type="password" placeholder="Admin token" autocomplete="off" />
+            <button id="adminUnlock" type="button">Unlock</button>
+        </div>
+        <p id="adminMessage" class="form-message" role="alert"></p>
+
+        <form id="productForm" class="admin-form" novalidate>
+            <input type="hidden" name="id" />
+            <input name="name" placeholder="Product name" required maxlength="100" />
+            <input name="category" placeholder="Category, e.g. Cakes" required maxlength="50" list="categoryOptions" />
+            <datalist id="categoryOptions"></datalist>
+            <input name="price" type="number" step="0.01" min="0.01" placeholder="Price in rupees" required />
+            <input name="emoji" placeholder="Emoji, e.g. 🥐" maxlength="10" />
+            <textarea name="description" placeholder="Short description" maxlength="500"></textarea>
+            <label class="check"><input name="available" type="checkbox" checked /> Available in store</label>
+            <div class="admin-actions">
+                <button type="submit" class="primary" id="saveProduct">Add product</button>
+                <button type="button" id="resetProduct">Clear</button>
+            </div>
+        </form>
+
+        <div id="adminList" class="admin-list"></div>
+    </section>
 
     <aside id="cart" class="cart" aria-hidden="true" aria-labelledby="cartTitle">
         <div class="cart-header">

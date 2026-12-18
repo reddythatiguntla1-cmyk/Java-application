@@ -16,6 +16,7 @@ services:
       DATABASE_URL: jdbc:postgresql://db:5432/bakery
       DB_USERNAME: bakery
       DB_PASSWORD: ${POSTGRES_PASSWORD:-bakery}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy
