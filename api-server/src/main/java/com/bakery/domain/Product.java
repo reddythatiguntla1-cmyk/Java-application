@@ -31,6 +31,9 @@ public class Product {
 
     private String emoji;
 
+    @Column(length = 500)
+    private String imageUrl;
+
     @Column(nullable = false)
     private boolean available = true;
 
@@ -46,12 +49,13 @@ public class Product {
     }
 
     public void update(String name, String description, String category, BigDecimal price,
-                       String emoji, boolean available) {
+                       String emoji, String imageUrl, boolean available) {
         this.name = name;
         this.description = description;
         this.category = category;
         this.price = price;
         this.emoji = emoji;
+        this.imageUrl = imageUrl;
         this.available = available;
     }
 
@@ -77,6 +81,10 @@ public class Product {
 
     public String getEmoji() {
         return emoji;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
     }
 
     public boolean isAvailable() {

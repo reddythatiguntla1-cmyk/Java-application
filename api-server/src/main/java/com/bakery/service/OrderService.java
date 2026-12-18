@@ -28,7 +28,8 @@ public class OrderService {
 
     @Transactional
     public OrderResponse placeOrder(CreateOrderRequest request) {
-        Order order = new Order(request.customerName().trim(), request.customerPhone().trim());
+        Order order = new Order(request.customerName().trim(), request.customerPhone().trim(),
+                request.deliveryAddress().trim());
 
         for (OrderLine line : request.items()) {
             // Prices always come from the database, never from the client.

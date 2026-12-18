@@ -28,6 +28,12 @@ public class Order {
     @Column(nullable = false)
     private String customerPhone;
 
+    /** Nullable so orders placed before addresses existed still load. */
+    private String deliveryAddress;
+
+    // Nullable so ddl-auto:update can add it to existing rows; legacy rows read as COD below.
+    private String paymentMethod = "CASH_ON_DELIVERY";
+
     @Column(nullable = false)
     private String status = "PLACED";
 
@@ -43,9 +49,10 @@ public class Order {
     protected Order() {
     }
 
-    public Order(String customerName, String customerPhone) {
+    public Order(String customerName, String customerPhone, String deliveryAddress) {
         this.customerName = customerName;
         this.customerPhone = customerPhone;
+        this.deliveryAddress = deliveryAddress;
     }
 
     /** Adds a line and keeps the running total in sync with the line totals. */
@@ -65,6 +72,14 @@ public class Order {
 
     public String getCustomerPhone() {
         return customerPhone;
+    }
+
+    public String getDeliveryAddress() {
+        return deliveryAddress;
+    }
+
+    public String getPaymentMethod() {
+        return paymentMethod == null ? "CASH_ON_DELIVERY" : paymentMethod;
     }
 
     public String getStatus() {

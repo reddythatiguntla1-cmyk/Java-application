@@ -65,7 +65,7 @@ public class ProductController {
         Product product = new Product(request.name(), request.description(), request.category(),
                 request.price(), request.emoji());
         product.update(request.name(), request.description(), request.category(), request.price(),
-                request.emoji(), request.isAvailable());
+                request.emoji(), request.imageUrl(), request.isAvailable());
         return products.save(product);
     }
 
@@ -76,7 +76,7 @@ public class ProductController {
         requireAdmin(token);
         Product product = find(id);
         product.update(request.name(), request.description(), request.category(), request.price(),
-                request.emoji(), request.isAvailable());
+                request.emoji(), request.imageUrl(), request.isAvailable());
         return product;
     }
 

@@ -32,6 +32,16 @@ class ProductControllerAdminTest {
     }
 
     @Test
+    void createRejectsUnsafeImageUrl() throws Exception {
+        mvc.perform(post("/api/products").header("X-Admin-Token", "secret")
+                        .contentType("application/json")
+                        .content("""
+                                {"name":"Bun","category":"Breads","price":30,"imageUrl":"javascript:alert(1)"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void createRejectsWrongAdminToken() throws Exception {
         mvc.perform(post("/api/products").header("X-Admin-Token", "wrong")
                         .contentType("application/json").content(VALID_BODY))

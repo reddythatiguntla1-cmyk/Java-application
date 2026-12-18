@@ -11,7 +11,9 @@ const currency = new Intl.NumberFormat('en-IN', {
 const state = {
     products: [],
     category: 'All',
+    query: '',
     cart: loadCart(),
+    lastOrder: null,
 };
 
 const el = {
@@ -40,6 +42,20 @@ const el = {
     productForm: document.getElementById('productForm'),
     saveProduct: document.getElementById('saveProduct'),
     resetProduct: document.getElementById('resetProduct'),
+    search: document.getElementById('search'),
+    goCheckout: document.getElementById('goCheckout'),
+    cartSubtotal: document.getElementById('cartSubtotal'),
+    checkout: document.getElementById('checkout'),
+    checkoutEmpty: document.getElementById('checkoutEmpty'),
+    checkoutBody: document.getElementById('checkoutBody'),
+    summaryItems: document.getElementById('summaryItems'),
+    summarySubtotal: document.getElementById('summarySubtotal'),
+    summaryTotal: document.getElementById('summaryTotal'),
+    confirmation: document.getElementById('confirmation'),
+    confirmOrderId: document.getElementById('confirmOrderId'),
+    confirmTotal: document.getElementById('confirmTotal'),
+    confirmItems: document.getElementById('confirmItems'),
+    confirmAddress: document.getElementById('confirmAddress'),
 };
 
 const ADMIN_KEY = 'bamboo-admin-token';
@@ -74,7 +90,10 @@ async function api(path, options = {}) {
     });
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-        throw new Error(body?.detail || body?.title || `Request failed (${response.status})`);
+        const fallback = response.status >= 500
+            ? 'Our service is temporarily unavailable. Please try again in a moment.'
+            : `Request failed (${response.status})`;
+        throw new Error(body?.detail || body?.title || fallback);
     }
     return body;
 }
@@ -114,26 +133,53 @@ function renderFilters() {
         .join('');
 }
 
+function cartTotal(lines) {
+    return lines.reduce((sum, line) => sum + Number(line.product.price) * line.quantity, 0);
+}
+
+function filteredProducts() {
+    const query = state.query.trim().toLowerCase();
+    return state.products.filter((p) => {
+        const inCategory = state.category === 'All' || p.category === state.category;
+        const matchesQuery = !query
+            || p.name.toLowerCase().includes(query)
+            || p.category.toLowerCase().includes(query);
+        return inCategory && matchesQuery;
+    });
+}
+
+function productVisual(p) {
+    if (p.imageUrl) {
+        return `<img class="card-image" src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" />`;
+    }
+    return `<div class="card-emoji" aria-hidden="true">${escapeHtml(p.emoji || '🥖')}</div>`;
+}
+
 function renderProducts() {
-    const visible = state.category === 'All'
-        ? state.products
-        : state.products.filter((p) => p.category === state.category);
+    const visible = filteredProducts();
 
     if (visible.length === 0) {
-        el.products.innerHTML = '<p class="empty">No products available right now. Please check back soon.</p>';
+        const query = state.query.trim();
+        const message = query
+            ? `No products match "${escapeHtml(query)}". Try another name or category.`
+            : 'No products available right now. Please check back soon.';
+        el.products.innerHTML = `<p class="empty">${message}</p>`;
         return;
     }
 
     el.products.innerHTML = visible.map((p) => `
         <article class="card">
-            <div class="card-emoji" aria-hidden="true">${escapeHtml(p.emoji || '🥖')}</div>
+            ${productVisual(p)}
             <div class="card-body">
                 <span class="tag">${escapeHtml(p.category)}</span>
                 <h3>${escapeHtml(p.name)}</h3>
                 <p>${escapeHtml(p.description)}</p>
                 <div class="card-footer">
-                    <span class="price">${currency.format(p.price)}</span>
-                    <button type="button" class="add-button" data-add="${p.id}">Add to cart</button>
+                    <div>
+                        <span class="price">${currency.format(p.price)}</span>
+                        <span class="stock${p.available ? '' : ' out'}">${p.available ? 'Available' : 'Sold out'}</span>
+                    </div>
+                    <button type="button" class="add-button" data-add="${p.id}" ${p.available ? '' : 'disabled'}>Add to cart</button>
                 </div>
             </div>
         </article>`).join('');
@@ -141,32 +187,35 @@ function renderProducts() {
 
 function renderCart() {
     const lines = cartLines();
-    const total = lines.reduce((sum, line) => sum + Number(line.product.price) * line.quantity, 0);
+    const total = cartTotal(lines);
     const count = lines.reduce((sum, line) => sum + line.quantity, 0);
 
     el.cartCount.textContent = count;
+    el.cartSubtotal.textContent = currency.format(total);
     el.cartTotal.textContent = currency.format(total);
-    el.placeOrder.disabled = lines.length === 0;
+    el.goCheckout.disabled = lines.length === 0;
 
     if (lines.length === 0) {
         el.cartItems.innerHTML = '<p class="empty">Your cart is empty. Add something delicious!</p>';
-        return;
+    } else {
+        el.cartItems.innerHTML = lines.map(({ product, quantity }) => `
+            <div class="cart-line">
+                <div class="line-emoji" aria-hidden="true">${escapeHtml(product.emoji || '🥖')}</div>
+                <div>
+                    <div class="line-name">${escapeHtml(product.name)}</div>
+                    <div class="line-price">${currency.format(product.price)} each</div>
+                    <div class="qty">
+                        <button type="button" data-change="${product.id}" data-delta="-1" aria-label="Decrease quantity">−</button>
+                        <span>${quantity}</span>
+                        <button type="button" data-change="${product.id}" data-delta="1" aria-label="Increase quantity">+</button>
+                    </div>
+                    <button type="button" class="link-button" data-remove="${product.id}">Remove</button>
+                </div>
+                <div class="line-total">${currency.format(Number(product.price) * quantity)}</div>
+            </div>`).join('');
     }
 
-    el.cartItems.innerHTML = lines.map(({ product, quantity }) => `
-        <div class="cart-line">
-            <div class="line-emoji" aria-hidden="true">${escapeHtml(product.emoji || '🥖')}</div>
-            <div>
-                <div class="line-name">${escapeHtml(product.name)}</div>
-                <div class="line-price">${currency.format(product.price)} each</div>
-                <div class="qty">
-                    <button type="button" data-change="${product.id}" data-delta="-1" aria-label="Decrease quantity">−</button>
-                    <span>${quantity}</span>
-                    <button type="button" data-change="${product.id}" data-delta="1" aria-label="Increase quantity">+</button>
-                </div>
-            </div>
-            <div class="line-total">${currency.format(Number(product.price) * quantity)}</div>
-        </div>`).join('');
+    renderCheckout();
 }
 
 function changeQuantity(productId, delta) {
@@ -177,6 +226,12 @@ function changeQuantity(productId, delta) {
     } else {
         state.cart[key] = next;
     }
+    saveCart();
+    renderCart();
+}
+
+function removeFromCart(productId) {
+    delete state.cart[String(productId)];
     saveCart();
     renderCart();
 }
@@ -193,6 +248,41 @@ function closeCart() {
     el.overlay.hidden = true;
 }
 
+function renderCheckout() {
+    const lines = cartLines();
+    const lastOrder = state.lastOrder;
+
+    el.confirmation.hidden = !lastOrder;
+    el.checkoutBody.hidden = Boolean(lastOrder) || lines.length === 0;
+    el.checkoutEmpty.hidden = Boolean(lastOrder) || lines.length > 0;
+    el.placeOrder.disabled = lines.length === 0;
+
+    if (lastOrder) {
+        renderConfirmation(lastOrder);
+        return;
+    }
+
+    el.summaryItems.innerHTML = lines.map(({ product, quantity }) => `
+        <div class="summary-line">
+            <span>${escapeHtml(product.name)} × ${quantity}</span>
+            <span>${currency.format(Number(product.price) * quantity)}</span>
+        </div>`).join('');
+    const total = cartTotal(lines);
+    el.summarySubtotal.textContent = currency.format(total);
+    el.summaryTotal.textContent = currency.format(total);
+}
+
+function renderConfirmation(order) {
+    el.confirmOrderId.textContent = `#${order.id}`;
+    el.confirmTotal.textContent = currency.format(order.total);
+    el.confirmItems.innerHTML = order.items.map((item) => `
+        <div class="summary-line">
+            <span>${escapeHtml(item.productName)} × ${item.quantity}</span>
+            <span>${currency.format(item.lineTotal)}</span>
+        </div>`).join('');
+    el.confirmAddress.textContent = `Delivering to: ${order.deliveryAddress}`;
+}
+
 async function placeOrder(event) {
     event.preventDefault();
     el.formMessage.textContent = '';
@@ -200,9 +290,10 @@ async function placeOrder(event) {
     const form = new FormData(el.checkoutForm);
     const customerName = String(form.get('customerName') || '').trim();
     const customerPhone = String(form.get('customerPhone') || '').trim();
+    const deliveryAddress = String(form.get('deliveryAddress') || '').trim();
 
-    if (!customerName || !customerPhone) {
-        el.formMessage.textContent = 'Please enter your name and phone number.';
+    if (!customerName || !customerPhone || !deliveryAddress) {
+        el.formMessage.textContent = 'Please enter your name, phone number and delivery address.';
         return;
     }
 
@@ -218,14 +309,15 @@ async function placeOrder(event) {
     try {
         const order = await api('/orders', {
             method: 'POST',
-            body: JSON.stringify({ customerName, customerPhone, items }),
+            body: JSON.stringify({ customerName, customerPhone, deliveryAddress, items }),
         });
         state.cart = {};
+        state.lastOrder = order;
         saveCart();
         el.checkoutForm.reset();
         renderCart();
-        closeCart();
-        showToast(`Order #${order.id} placed! Total ${currency.format(order.total)}. Thank you 🥳`);
+        el.confirmation.scrollIntoView({ block: 'start' });
+        showToast(`Order #${order.id} placed. Thank you!`);
     } catch (error) {
         el.formMessage.textContent = error.message;
     } finally {
@@ -249,10 +341,23 @@ function setAdminMessage(message) {
 }
 
 function route() {
-    const onAdmin = location.hash === '#admin';
+    const hash = location.hash;
+    const onAdmin = hash === '#admin';
+    const onCheckout = hash === '#checkout';
+
+    if (!onCheckout && state.lastOrder) {
+        state.lastOrder = null;
+    }
+
     el.admin.hidden = !onAdmin;
-    el.hero.hidden = onAdmin;
-    el.shop.hidden = onAdmin;
+    el.checkout.hidden = !onCheckout;
+    el.hero.hidden = onAdmin || onCheckout;
+    el.shop.hidden = onAdmin || onCheckout;
+
+    if (onCheckout) {
+        renderCheckout();
+        window.scrollTo({ top: 0 });
+    }
     if (onAdmin && adminToken()) {
         loadAdmin();
     }
@@ -300,8 +405,40 @@ function renderAdminList() {
                 <span>${escapeHtml(p.category)} · ${currency.format(p.price)}${p.available ? '' : ' · hidden from store'}</span>
             </div>
             <button type="button" data-edit="${p.id}">Edit</button>
+            <button type="button" data-toggle="${p.id}">${p.available ? 'Hide' : 'Show'}</button>
             <button type="button" class="danger" data-delete="${p.id}">Delete</button>
         </div>`).join('');
+}
+
+function toProductBody(product, overrides = {}) {
+    return {
+        name: product.name,
+        category: product.category,
+        price: Number(product.price),
+        emoji: product.emoji || null,
+        description: product.description || null,
+        imageUrl: product.imageUrl || null,
+        available: product.available,
+        ...overrides,
+    };
+}
+
+async function toggleAvailability(id) {
+    const product = adminState.products.find((p) => String(p.id) === id);
+    if (!product) return;
+
+    try {
+        await api(`/products/${id}`, {
+            method: 'PUT',
+            headers: { 'X-Admin-Token': adminToken() },
+            body: JSON.stringify(toProductBody(product, { available: !product.available })),
+        });
+        showToast(product.available ? 'Product hidden from store' : 'Product shown in store');
+        await loadAdmin();
+        await loadProducts();
+    } catch (error) {
+        setAdminMessage(error.message);
+    }
 }
 
 function fillForm(product) {
@@ -310,6 +447,7 @@ function fillForm(product) {
     adminField('category').value = product.category;
     adminField('price').value = product.price;
     adminField('emoji').value = product.emoji || '';
+    adminField('imageUrl').value = product.imageUrl || '';
     adminField('description').value = product.description || '';
     adminField('available').checked = product.available;
     el.saveProduct.textContent = 'Save changes';
@@ -331,12 +469,17 @@ async function saveProduct(event) {
         category: adminField('category').value.trim(),
         price: Number(adminField('price').value),
         emoji: adminField('emoji').value.trim() || null,
+        imageUrl: adminField('imageUrl').value.trim() || null,
         description: adminField('description').value.trim() || null,
         available: adminField('available').checked,
     };
 
     if (!body.name || !body.category || !(body.price > 0)) {
         setAdminMessage('Please enter a name, a category and a price above zero.');
+        return;
+    }
+    if (body.imageUrl && !/^(https?:\/\/|\/)/.test(body.imageUrl)) {
+        setAdminMessage('Image must be a full http(s) link or a path starting with /.');
         return;
     }
 
@@ -376,6 +519,7 @@ async function deleteProduct(id) {
 
 async function loadProducts() {
     showStatus('Loading our bakery menu…');
+    el.products.innerHTML = '<div class="spinner" role="status" aria-label="Loading products"></div>';
     try {
         state.products = await api('/products');
         hideStatus();
@@ -383,11 +527,37 @@ async function loadProducts() {
         renderProducts();
         renderCart();
     } catch (error) {
-        showStatus(`Could not load products: ${error.message}`, true);
+        el.products.innerHTML = '';
+        el.status.innerHTML = `Could not load products: ${escapeHtml(error.message)} <button type="button" class="retry-button" data-retry>Try again</button>`;
+        el.status.classList.add('error');
+        el.status.hidden = false;
     }
 }
 
 function bindEvents() {
+    el.search.addEventListener('input', () => {
+        state.query = el.search.value;
+        renderProducts();
+    });
+
+    el.status.addEventListener('click', (event) => {
+        if (event.target.closest('[data-retry]')) {
+            loadProducts();
+        }
+    });
+
+    el.goCheckout.addEventListener('click', () => {
+        closeCart();
+        location.hash = 'checkout';
+    });
+
+    el.cartItems.addEventListener('click', (event) => {
+        const remove = event.target.closest('[data-remove]');
+        if (remove) {
+            removeFromCart(remove.dataset.remove);
+        }
+    });
+
     el.filters.addEventListener('click', (event) => {
         const chip = event.target.closest('[data-category]');
         if (!chip) return;
@@ -421,6 +591,11 @@ function bindEvents() {
         const edit = event.target.closest('[data-edit]');
         if (edit) {
             fillForm(adminState.products.find((p) => String(p.id) === edit.dataset.edit));
+            return;
+        }
+        const toggle = event.target.closest('[data-toggle]');
+        if (toggle) {
+            toggleAvailability(toggle.dataset.toggle);
             return;
         }
         const remove = event.target.closest('[data-delete]');

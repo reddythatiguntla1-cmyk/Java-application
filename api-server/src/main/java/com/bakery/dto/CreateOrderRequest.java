@@ -13,6 +13,7 @@ import java.util.List;
 public record CreateOrderRequest(
         @NotBlank @Size(max = 100) String customerName,
         @NotBlank @Size(max = 20) String customerPhone,
+        @NotBlank @Size(max = 300) String deliveryAddress,
         @NotEmpty List<@Valid OrderLine> items) {
 
     public record OrderLine(

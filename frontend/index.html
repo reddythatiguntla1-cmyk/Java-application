@@ -23,10 +23,50 @@
     </section>
 
     <main id="shop" class="container">
+        <div class="search-bar">
+            <input id="search" type="search" placeholder="Search for cakes, cookies, bread…" aria-label="Search products" autocomplete="off" />
+        </div>
         <nav id="filters" class="filters" aria-label="Categories"></nav>
+
         <div id="status" class="status" hidden></div>
         <div id="products" class="grid"></div>
     </main>
+
+    <section id="checkout" class="container checkout-page" aria-labelledby="checkoutTitle" hidden>
+        <div class="admin-header">
+            <h2 id="checkoutTitle">Checkout</h2>
+            <a href="#" class="admin-link">Back to store</a>
+        </div>
+        <div id="checkoutEmpty" class="empty" hidden>Your cart is empty. <a href="#">Browse the menu</a></div>
+        <div id="checkoutBody" class="checkout-layout">
+            <form id="checkoutForm" class="checkout-form" novalidate>
+                <h3>Delivery details</h3>
+                <label>Full name <input name="customerName" required maxlength="100" autocomplete="name" /></label>
+                <label>Phone number <input name="customerPhone" required maxlength="20" autocomplete="tel" /></label>
+                <label>Delivery address <textarea name="deliveryAddress" required maxlength="300" rows="3" autocomplete="street-address"></textarea></label>
+                <h3>Payment</h3>
+                <label class="payment-option"><input type="radio" name="payment" value="CASH_ON_DELIVERY" checked /> Cash on delivery: pay when your order arrives</label>
+                <p class="form-hint">No card details are collected.</p>
+                <button id="placeOrder" class="primary" type="submit">Place order</button>
+                <p id="formMessage" class="form-message" role="alert"></p>
+            </form>
+            <aside class="order-summary" aria-label="Order summary">
+                <h3>Order summary</h3>
+                <div id="summaryItems"></div>
+                <div class="cart-total"><span>Subtotal</span><strong id="summarySubtotal"></strong></div>
+                <div class="cart-total grand"><span>Total to pay</span><strong id="summaryTotal"></strong></div>
+            </aside>
+        </div>
+        <div id="confirmation" class="confirmation" role="status" hidden>
+            <div class="confirm-icon" aria-hidden="true">✅</div>
+            <h2>Thank you! Your order is placed.</h2>
+            <p>Order ID: <strong id="confirmOrderId"></strong></p>
+            <p>Total to pay on delivery: <strong id="confirmTotal"></strong></p>
+            <div id="confirmItems" class="summary-items"></div>
+            <p id="confirmAddress" class="form-hint"></p>
+            <a href="#" class="primary-link">Continue shopping</a>
+        </div>
+    </section>
 
     <section id="admin" class="admin container" aria-labelledby="adminTitle" hidden>
         <div class="admin-header">
@@ -46,6 +86,7 @@
             <datalist id="categoryOptions"></datalist>
             <input name="price" type="number" step="0.01" min="0.01" placeholder="Price in rupees" required />
             <input name="emoji" placeholder="Emoji, e.g. 🥐" maxlength="10" />
+            <input name="imageUrl" type="text" placeholder="Image URL (optional), e.g. https://…" maxlength="500" />
             <textarea name="description" placeholder="Short description" maxlength="500"></textarea>
             <label class="check"><input name="available" type="checkbox" checked /> Available in store</label>
             <div class="admin-actions">
@@ -63,16 +104,12 @@
             <button id="cartClose" class="icon-button" type="button" aria-label="Close cart">✕</button>
         </div>
         <div id="cartItems" class="cart-items"></div>
-        <form id="checkoutForm" class="checkout" novalidate>
-            <input name="customerName" placeholder="Your name" required maxlength="100" autocomplete="name" />
-            <input name="customerPhone" placeholder="Phone number" required maxlength="20" autocomplete="tel" />
-            <div class="cart-total">
-                <span>Total</span>
-                <strong id="cartTotal">₹0</strong>
-            </div>
-            <button id="placeOrder" class="primary" type="submit" disabled>Place order</button>
-            <p id="formMessage" class="form-message" role="alert"></p>
-        </form>
+        <div class="cart-summary">
+            <div class="cart-total"><span>Subtotal</span><strong id="cartSubtotal"></strong></div>
+            <div class="cart-total grand"><span>Total</span><strong id="cartTotal"></strong></div>
+            <p class="form-hint">Cash on delivery. Delivery is free.</p>
+        </div>
+        <button id="goCheckout" class="primary" type="button" disabled>Proceed to checkout</button>
     </aside>
 
     <div id="overlay" class="overlay" hidden></div>
